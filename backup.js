@@ -353,13 +353,24 @@ function drawProfileSubjectCharts(subjectMetrics, enrolledPairs) {
   profileSubjectBarChart = profileEnrollmentPieChart = null;
   const hasGrades = subjectMetrics.some(item => Number.isFinite(item.average));
   const hasEnrollments = enrolledPairs.length > 0;
+  const chartsAvailable = Boolean(window.Chart);
   const barEmpty = document.getElementById('profileSubjectChartEmpty');
   const pieEmpty = document.getElementById('profileEnrollmentChartEmpty');
-  barCanvas.hidden = !hasGrades;
-  pieCanvas.hidden = !hasEnrollments;
-  if (barEmpty) barEmpty.hidden = hasGrades;
-  if (pieEmpty) pieEmpty.hidden = hasEnrollments;
-  if (!window.Chart) return;
+  barCanvas.hidden = !hasGrades || !chartsAvailable;
+  pieCanvas.hidden = !hasEnrollments || !chartsAvailable;
+  if (barEmpty) {
+    barEmpty.hidden = !barCanvas.hidden;
+    barEmpty.textContent = hasGrades
+      ? 'La gráfica no está disponible. Consulta los promedios en la lista de materias.'
+      : 'Las materias aparecerán aquí cuando tengan calificaciones.';
+  }
+  if (pieEmpty) {
+    pieEmpty.hidden = !pieCanvas.hidden;
+    pieEmpty.textContent = hasEnrollments
+      ? 'La gráfica no está disponible. Consulta las inscripciones en la lista de materias.'
+      : 'Asigna alumnos a tus materias para ver esta gráfica.';
+  }
+  if (!chartsAvailable) return;
   const css = getComputedStyle(document.documentElement);
   const ink = css.getPropertyValue('--ink').trim() || '#25475b';
   const surface = css.getPropertyValue('--surface').trim() || '#fff';

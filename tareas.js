@@ -62,7 +62,6 @@ function renderTaskManager() {
   if (historyTitle) historyTitle.textContent = param ? `${param.name} registrados` : 'Actividades registradas';
   renderTaskManagerHistory();
   renderTaskParameterCount();
-  renderActivityOverview();
 }
 
 function activityOverviewKind(record) {
@@ -74,7 +73,18 @@ function activityOverviewKind(record) {
   return 'otros';
 }
 
+let activityOverviewFrame = null;
+
+function scheduleActivityOverview() {
+  if ($('panel-activity')?.hidden || activityOverviewFrame !== null) return;
+  activityOverviewFrame = requestAnimationFrame(renderActivityOverview);
+}
+
 function renderActivityOverview() {
+  if (activityOverviewFrame !== null) {
+    cancelAnimationFrame(activityOverviewFrame);
+    activityOverviewFrame = null;
+  }
   const results = $('activityOverviewResults');
   if (!results) return;
   const subjectSelect = $('activityOverviewSubject');
@@ -82,8 +92,9 @@ function renderActivityOverview() {
   const oldSubject = subjectSelect.value, oldPartial = partialSelect.value;
   subjectSelect.innerHTML = '<option value="">Todas las materias</option>' + subjects.map(item => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
   partialSelect.innerHTML = '<option value="">Todos los parciales</option>' + academicPartials.map(item => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join('');
-  subjectSelect.value = subjects.some(item => item.id === oldSubject) ? oldSubject : '';
-  partialSelect.value = academicPartials.some(item => item.id === oldPartial) ? oldPartial : '';
+  subjectSelect.value = subjects.some(item => String(item.id) === oldSubject) ? oldSubject : '';
+  partialSelect.value = academicPartials.some(item => String(item.id) === oldPartial) ? oldPartial : '';
+  const subjectFilter = subjectSelect.value, partialFilter = partialSelect.value;
   const kind = $('activityOverviewCategory').value;
   const query = normalizeName($('activityOverviewSearch').value);
   const view = localStorage.getItem('evalpro-activity-overview-view') || 'table';
@@ -92,18 +103,24 @@ function renderActivityOverview() {
   toggle.setAttribute('aria-pressed', String(view === 'cards'));
   const subjectsById = new Map(subjects.map(item => [String(item.id), item.name]));
   const partialsById = new Map(academicPartials.map(item => [String(item.id), item.name]));
+  const subjectsByName = new Map();
+  for (const subject of subjects) {
+    const name = normalizeName(subject.name);
+    if (!subjectsByName.has(name)) subjectsByName.set(name, subject);
+  }
   const entries = [];
   roster.forEach(student => (student.records || []).forEach(record => {
     if (record.taskRemoved) return;
     const category = activityOverviewKind(record);
-    const title = record.title || 'Actividad';
-    const inferredSubject = category === 'examen' ? subjects.find(item => normalizeName(item.name) === normalizeName(title)) : null;
-    const subjectId = String(record.subjectId || inferredSubject?.id || '');
-    const subjectName = record.subjectName || subjectsById.get(subjectId) || (category === 'examen' && inferredSubject ? inferredSubject.name : 'Materia sin especificar');
-    const partialId = String(record.partialId || '');
-    if (subjectSelect.value && subjectId !== subjectSelect.value) return;
-    if (partialSelect.value && partialId !== partialSelect.value) return;
     if (kind && category !== kind) return;
+    const partialId = String(record.partialId || '');
+    if (partialFilter && partialId !== partialFilter) return;
+    const title = record.title || 'Actividad';
+    const inferredSubject = category === 'examen' && !record.subjectId ? subjectsByName.get(normalizeName(title)) : null;
+    const subjectId = String(record.subjectId || inferredSubject?.id || '');
+    if (subjectFilter && subjectId !== subjectFilter) return;
+    const subjectName = record.subjectName || subjectsById.get(subjectId) ||
+      (category === 'examen' ? subjectsByName.get(normalizeName(title))?.name : '') || 'Materia sin especificar';
     if (query && !normalizeName(`${student.name} ${title} ${subjectName} ${record.categoryName || ''}`).includes(query)) return;
     const score = Number(record.score), max = Number(record.max);
     let grade = 'S/R';
@@ -119,7 +136,27 @@ function renderActivityOverview() {
   if (view === 'cards') {
     results.innerHTML = `<div class="activity-overview-cards">${entries.map(item=>`<article class="activity-overview-item"><header><span class="activity-overview-type type-${item.kind}">${esc(item.category)}</span><time>${esc(item.date)}</time></header><h4>${esc(item.title)}</h4><p class="activity-overview-student">${esc(item.student)}</p><div class="activity-overview-meta"><span>${esc(item.subject)}</span><span class="activity-overview-partial" aria-label="Parcial ${esc(item.partialLabel)}">${esc(item.partialLabel)}</span><b>${esc(item.grade)}</b></div>${item.note?`<p class="activity-overview-note">${esc(item.note)}</p>`:''}</article>`).join('')}</div>`;
   } else {
-    results.innerHTML = `<div class="activity-overview-table-wrap"><table class="activity-overview-table"><thead><tr><th>Alumno</th><th>Materia</th><th>Parcial</th><th>Tipo</th><th>Actividad / evaluación</th><th>Fecha</th><th>Resultado</th><th>Observaciones</th></tr></thead><tbody>${entries.map(item=>`<tr><td class="activity-overview-student-cell">${esc(item.student)}</td><td>${esc(item.subject)}</td><td class="activity-overview-partial">${esc(item.partialLabel)}</td><td><span class="activity-overview-type type-${item.kind}">${esc(item.category)}</span></td><td class="activity-overview-title-cell">${esc(item.title)}</td><td>${esc(item.date)}</td><td><b>${esc(item.grade)}</b></td><td>${esc(item.note || '—')}</td></tr>`).join('')}</tbody></table></div>`;
+    const rows = entries.map(item => `
+      <tr>
+        <td><strong>${esc(item.student)}</strong><small>${esc(item.subject)}</small></td>
+        <td>
+          <strong>${esc(item.title)}</strong>
+          <div class="activity-table-meta">
+            <span class="activity-overview-type type-${item.kind}">${esc(item.category)}</span>
+            <small>${esc(item.date)}</small>
+          </div>
+        </td>
+        <td class="activity-table-period">${esc(item.partial)}</td>
+        <td><span class="activity-table-grade">${esc(item.grade)}</span></td>
+        <td class="activity-table-note">${esc(item.note || '—')}</td>
+      </tr>`).join('');
+    results.innerHTML = `
+      <div class="activity-overview-table-wrap" tabindex="0" role="region" aria-label="Tabla de actividades">
+        <table class="activity-overview-table" aria-label="Actividades registradas">
+          <thead><tr><th scope="col">Alumno y materia</th><th scope="col">Actividad</th><th scope="col">Parcial</th><th scope="col">Resultado</th><th scope="col">Observaciones</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
   }
 }
 

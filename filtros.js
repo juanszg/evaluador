@@ -16,7 +16,37 @@ function openStudentFromSearch(id){switchTab(document.querySelector('.folder-tab
 function updateFilterSummary(){const visible=filteredRoster(true).length,total=roster.length;$('filterSummary').textContent=`${visible} de ${total} alumnos registrados`;renderGlobalStudentResults()}
 function refreshFilters(){renderRoster();renderAll()}
 function clearFilters(){$('globalSearch').value='';$('globalSubject').value='';$('globalStatus').value='all';$('globalSort').value='name';$('activeSubject').value='';if($('rosterSubject'))$('rosterSubject').value='';selectedSubjectId=null;updateActiveSubjectHeader(null);renderSubjectMemberOptions();refreshFilters()}
-function switchTab(button){const tab=button.dataset.tab;document.querySelectorAll('.folder-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.tab-panel').forEach(panel=>panel.hidden=panel.id!==`panel-${tab}`);if(tab==='profile'&&typeof renderProfile==='function')renderProfile();if(tab==='book'){renderRoster();renderStudentOptions()}if(tab==='register'){renderNewStudentSubjectOptions();renderRoster()}if(tab==='activity'){renderStudentOptions()}if(typeof applySubjectThemeForTab==='function')applySubjectThemeForTab(tab);updateFilterSummary()}
-function toggleTheme(){const root=document.documentElement,next=root.dataset.theme==='light'?'dark':'light';root.dataset.theme=next;localStorage.setItem('evalpro-theme',next);if(typeof setThemeIcon==='function')setThemeIcon();if(students.length)drawCharts(filteredExam())}
+function switchTab(button) {
+  const tab = button.dataset.tab;
+  const changingTab = !button.classList.contains('active');
+  const menuWasOpen = $('sectionNav').classList.contains('is-open');
+  document.querySelectorAll('#sectionNav .folder-tab').forEach(item => {
+    const active = item === button;
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.tab-panel').forEach(panel => {
+    panel.hidden = panel.id !== `panel-${tab}`;
+  });
+  setMobileMenu(false);
+  if (menuWasOpen && document.activeElement === button) $('mobileMenuBtn').focus({preventScroll:true});
+  if (changingTab) window.scrollTo({top:0, behavior:'instant'});
+  applySubjectThemeForTab(tab);
+  if (tab === 'profile') renderProfile();
+  if (tab === 'book') {
+    renderRoster();
+    renderStudentOptions();
+  }
+  if (tab === 'register') {
+    renderNewStudentSubjectOptions();
+    renderRoster();
+  }
+  if (tab === 'activity') {
+    renderStudentOptions();
+    renderActivityOverview();
+  }
+  updateFilterSummary();
+}
 ['globalSearch','globalSubject','globalStatus','globalSort'].forEach(id=>$(id).addEventListener(id==='globalSearch'?'input':'change',refreshFilters));
 renderSubjects();refreshFilters();

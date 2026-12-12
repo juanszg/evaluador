@@ -14,9 +14,14 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Alata&family=Arvo:wght@400;700&family=Anonymous+Pro:wght@400;700&family=Lato:wght@400;700;900&family=Nunito:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap"
         rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-    <link rel="stylesheet" href="evaluador.css?v=153">
+    <script>
+        try {
+            if (localStorage.getItem('evalpro-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+        } catch {}
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" async></script>
+    <link rel="stylesheet" href="evaluador.css?v=155">
     <link rel="icon" href="icons/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/evalpro-icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
@@ -33,7 +38,7 @@
     </header>
     <main>
         <nav id="sectionNav" class="folder-tabs no-print" aria-label="Secciones de EvalPro"><button class="folder-tab active profile-tab"
-                data-tab="profile" onclick="switchTab(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="19.5" cy="5" r="1"/><circle cx="4.5" cy="6" r=".7"/></svg> Mi perfil</button><button class="folder-tab"
+                data-tab="profile" aria-current="page" onclick="switchTab(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="19.5" cy="5" r="1"/><circle cx="4.5" cy="6" r=".7"/></svg> Mi perfil</button><button class="folder-tab"
                 data-tab="exam" onclick="switchTab(this)">📝 Examen</button><button class="folder-tab" data-tab="book"
                 onclick="switchTab(this)">📘 Cuaderno y seguimiento</button><button class="folder-tab"
                 data-tab="activity" onclick="switchTab(this)">🖊️ Registro de actividad</button><button
@@ -99,7 +104,7 @@
                         (/10)</label><input id="studentWeight" type="number" min="0" max="10" step="0.01"
                         placeholder="Se calcula con los parámetros" readonly><small id="gradePreview"
                         class="calculation-preview">Ingresa los puntajes de cada parámetro.</small></div>
-                <div class="btn-group"><button class="btn btn-green" onclick="addStudent()">＋ Guardar
+                <div class="btn-group"><button id="saveExamGrade" class="btn btn-green" onclick="addStudent()">＋ Guardar
                         calificación</button></div>
             </section>
             <section id="dashboard" hidden>
@@ -239,7 +244,7 @@
                     <div class="field"><label for="activityOverviewSubject">Materia</label><select id="activityOverviewSubject" onchange="renderActivityOverview()"><option value="">Todas las materias</option></select></div>
                     <div class="field"><label for="activityOverviewPartial">Parcial</label><select id="activityOverviewPartial" onchange="renderActivityOverview()"><option value="">Todos los parciales</option></select></div>
                     <div class="field"><label for="activityOverviewCategory">Tipo de registro</label><select id="activityOverviewCategory" onchange="renderActivityOverview()"><option value="">Todos</option><option value="tarea">Tareas</option><option value="cuaderno">Cuaderno</option><option value="trabajo">Trabajos</option><option value="examen">Exámenes</option><option value="otros">Otros registros</option></select></div>
-                    <div class="field"><label for="activityOverviewSearch">Buscar alumno o actividad</label><input id="activityOverviewSearch" type="search" placeholder="Escribe para filtrar…" oninput="renderActivityOverview()"></div>
+                    <div class="field"><label for="activityOverviewSearch">Buscar alumno o actividad</label><input id="activityOverviewSearch" type="search" placeholder="Escribe para filtrar…" oninput="scheduleActivityOverview()"></div>
                 </div>
                 <p id="activityOverviewSummary" class="activity-overview-summary" aria-live="polite"></p>
                 <div id="activityOverviewResults" class="activity-overview-results"></div>
@@ -459,12 +464,12 @@
             <img src="icons/guia-robot-144.png" alt="" aria-hidden="true" width="43" height="43">
         </button>
     </div>
-    <script src="evaluador.js?v=43" defer></script>
-    <script src="filtros.js?v=16" defer></script>
-    <script src="parciales.js?v=19" defer></script>
+    <script src="evaluador.js?v=44" defer></script>
+    <script src="filtros.js?v=17" defer></script>
+    <script src="parciales.js?v=20" defer></script>
     <script src="calificaciones.js?v=48" defer></script>
-    <script src="tareas.js?v=16" defer></script>
-    <script src="backup.js?v=14" defer></script>
+    <script src="tareas.js?v=18" defer></script>
+    <script src="backup.js?v=15" defer></script>
     <script src="guia.js?v=14" defer></script>
 </body>
 

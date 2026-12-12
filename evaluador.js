@@ -2,7 +2,18 @@
 const defaultParams=[{name:'Teoría',weight:70,max:16},{name:'Ejercicios',weight:30,max:9}];
 const defaultBookParams=[{id:'tareas',name:'Tareas',weight:30},{id:'trabajos',name:'Trabajos',weight:25},{id:'examenes',name:'Exámenes',weight:25},{id:'participacion',name:'Participación',weight:10},{id:'cuaderno',name:'Cuaderno',weight:10}];
 function readStore(key,fallback){try{const value=JSON.parse(localStorage.getItem(key));return value??fallback}catch{return fallback}}
-function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));if(typeof renderActivityOverview==='function')renderActivityOverview()}catch{toast('No se pudo guardar. Revisa el espacio disponible del navegador.')}}
+function writeStore(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    toast('No se pudo guardar. Revisa el espacio disponible del navegador.');
+    return;
+  }
+  if (['evalpro-roster-v1', 'evalpro-subjects-v1', 'evalpro-partials-v1'].includes(key) &&
+      typeof scheduleActivityOverview === 'function') {
+    scheduleActivityOverview();
+  }
+}
 function isNoRecordGrade(value){return ['sr','s/r','sinregistro'].includes(String(value??'').trim().toLowerCase().replace(/\s+/g,''))}
 let params=readStore('evalpro-exam-params-v1',defaultParams.map(p=>({...p}))),students=readStore('evalpro-exam-students-v1',[]),barChart=null,doughnutChart=null;
 let roster=readStore('evalpro-roster-v1',[]),bookParams=readStore('evalpro-book-params-v1',defaultBookParams.map(p=>({...p}))),selectedStudentId=null;
@@ -41,9 +52,36 @@ function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMon
 function normalizeName(name){return name.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 function getOrCreateStudent(name,gender='neutral'){let pupil=roster.find(s=>normalizeName(s.name)===normalizeName(name));if(!pupil){pupil={id:makeId(),name:name.trim(),gender,records:[],createdAt:today()};roster.push(pupil)}else{pupil.gender=pupil.gender||'neutral';pupil.records=pupil.records||[]}return pupil}
 function avatarEmoji(gender){return gender==='female'?'👩‍🎓':gender==='male'?'👨‍🎓':'🧑‍🎓'}
-function toggleMobileMenu(){const nav=$('sectionNav'),button=$('mobileMenuBtn');if(!nav||!button)return;const open=nav.classList.toggle('is-open');button.setAttribute('aria-expanded',String(open));button.setAttribute('aria-label',open?'Cerrar menú de secciones':'Abrir menú de secciones')}
-function switchTab(button){const tab=button.dataset.tab;document.querySelectorAll('.folder-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.tab-panel').forEach(panel=>panel.hidden=panel.id!==`panel-${tab}`);$('sectionNav')?.classList.remove('is-open');$('mobileMenuBtn')?.setAttribute('aria-expanded','false');$('mobileMenuBtn')?.setAttribute('aria-label','Abrir menú de secciones');if(tab==='book'){renderRoster();renderStudentOptions()}if(tab==='records'&&typeof renderGlobalSearch==='function')renderGlobalSearch();applySubjectThemeForTab(tab)}
-document.addEventListener('click',event=>{const nav=$('sectionNav');if(nav?.classList.contains('is-open')&&!nav.contains(event.target)&&!$('mobileMenuBtn')?.contains(event.target)){nav.classList.remove('is-open');$('mobileMenuBtn')?.setAttribute('aria-expanded','false')}});document.addEventListener('keydown',event=>{if(event.key==='Escape'){$('sectionNav')?.classList.remove('is-open');$('mobileMenuBtn')?.setAttribute('aria-expanded','false')}})
+function setMobileMenu(open) {
+  const nav = $('sectionNav'), button = $('mobileMenuBtn');
+  if (!nav || !button) return;
+  if (open) {
+    const headerBottom = button.closest('header').getBoundingClientRect().bottom;
+    nav.style.setProperty('--section-menu-top', `${Math.max(0, headerBottom) + 6}px`);
+  }
+  nav.classList.toggle('is-open', open);
+  button.setAttribute('aria-expanded', String(open));
+  button.setAttribute('aria-label', open ? 'Cerrar menú de secciones' : 'Abrir menú de secciones');
+}
+
+function toggleMobileMenu() {
+  setMobileMenu(!$('sectionNav').classList.contains('is-open'));
+}
+
+document.addEventListener('click', event => {
+  const nav = $('sectionNav');
+  if (nav.classList.contains('is-open') && !nav.contains(event.target) && !$('mobileMenuBtn').contains(event.target)) {
+    setMobileMenu(false);
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !$('sectionNav').classList.contains('is-open')) return;
+  setMobileMenu(false);
+  $('mobileMenuBtn').focus();
+});
+window.addEventListener('resize', () => {
+  if ($('sectionNav').classList.contains('is-open')) setMobileMenu(false);
+}, {passive:true});
 function renderBookParams(){const box=$('bookParams');box.innerHTML=bookParams.map((p,i)=>`<div class="param-row book-param-row"><div class="field param-name"><label>Nombre</label><input data-book-i="${i}" data-book-k="name" value="${esc(p.name)}"></div><div class="field"><label>Peso (%)</label><input data-book-i="${i}" data-book-k="weight" type="number" min="0" max="100" step="0.1" value="${p.weight}"></div><button class="btn btn-danger remove-param" onclick="removeBookParam(${i})">Quitar</button></div>`).join('');box.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{const p=bookParams[+el.dataset.bookI];p[el.dataset.bookK]=el.dataset.bookK==='name'?el.value:(parseFloat(el.value)||0);showBookWeights()}));showBookWeights();renderCategoryOptions()}
 function renderCategoryOptions(){const select=$('recordCategory'),previous=select.value;select.innerHTML=bookParams.length?bookParams.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''):'<option value="">Agrega un parámetro</option>';if(bookParams.some(p=>p.id===previous))select.value=previous}
 function showBookWeights(){const total=bookParams.reduce((sum,p)=>sum+(+p.weight||0),0),hint=$('bookWeightHint');hint.textContent=`Ponderación total: ${total.toFixed(1)}%${Math.abs(total-100)<.001?' — lista para guardar.':' — ajusta los pesos para que sumen 100%.'}`;hint.classList.toggle('invalid',Math.abs(total-100)>.001)}
@@ -74,7 +112,44 @@ function deleteRecord(studentId,recordId){const pupil=roster.find(s=>s.id===stud
 function clearSelectedStudent(){$('studentFile').hidden=true;selectedStudentId=null}
 function editBookParams(){const tab=document.querySelector('.folder-tab[data-tab="activity"]');if(tab&&!tab.classList.contains('active'))switchTab(tab);$('bookConfig').scrollIntoView({behavior:'smooth',block:'center'});$('bookParams').querySelector('input')?.focus({preventScroll:true})}
 function setThemeIcon(){const dark=document.documentElement.dataset.theme==='dark',button=$('themeBtn');if(!button)return;button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="4" r=".75"/><circle cx="12" cy="20" r=".75"/><circle cx="4" cy="12" r=".75"/><circle cx="20" cy="12" r=".75"/><circle cx="6.35" cy="6.35" r=".75"/><circle cx="17.65" cy="17.65" r=".75"/><circle cx="17.65" cy="6.35" r=".75"/><circle cx="6.35" cy="17.65" r=".75"/></svg>';button.title=dark?'Cambiar a tema claro':'Cambiar a tema oscuro';button.setAttribute('aria-label',button.title)}
-function toggleTheme(){const root=document.documentElement,next=root.dataset.theme==='light'?'dark':'light';localStorage.setItem('evalpro-theme',next);root.dataset.theme=next;setThemeIcon();if(students.length)drawCharts()}function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),2500)}function resetAll(){students=[];writeStore('evalpro-exam-students-v1',students);renderAll();toast('Tabla del examen reiniciada; expedientes conservados')}
+function toggleTheme() {
+  const root = document.documentElement;
+  const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  root.dataset.theme = next;
+  try {
+    localStorage.setItem('evalpro-theme', next);
+  } catch {
+    toast('El tema cambió, pero el navegador no pudo guardar la preferencia.');
+  }
+  setThemeIcon();
+  if (!window.Chart) return;
+
+  const css = getComputedStyle(root);
+  const ink = css.getPropertyValue('--ink').trim();
+  const primary = css.getPropertyValue('--primary').trim();
+  const surface = css.getPropertyValue('--surface').trim();
+  if (barChart) {
+    barChart.data.datasets[0].backgroundColor = primary;
+    barChart.options.scales.x.ticks.color = ink;
+    barChart.options.scales.y.ticks.color = ink;
+    barChart.update('none');
+  }
+  for (const chart of [doughnutChart, profileEnrollmentPieChart]) {
+    if (!chart) continue;
+    chart.data.datasets[0].borderColor = surface;
+    chart.options.plugins.legend.labels.color = ink;
+    chart.update('none');
+  }
+  if (profileSubjectBarChart) {
+    const scales = profileSubjectBarChart.options.scales;
+    scales.x.ticks.color = ink;
+    scales.y.ticks.color = ink;
+    scales.y.grid.color = `${ink}18`;
+    profileSubjectBarChart.update('none');
+  }
+}
+
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),2500)}function resetAll(){students=[];writeStore('evalpro-exam-students-v1',students);renderAll();toast('Tabla del examen reiniciada; expedientes conservados')}
 const savedTheme=localStorage.getItem('evalpro-theme'),savedExamSettings=readStore('evalpro-exam-settings-v1',null);if(savedTheme==='dark')document.documentElement.dataset.theme='dark';setThemeIcon();if(savedExamSettings){$('pesoExamen').value=savedExamSettings.pct??30}$('pesoExamen').addEventListener('input',()=>{showWeights();renderScoreInputs(true)});$('recordDate').value=today();$('recordCategory').addEventListener('change',()=>{});renderParams();renderBookParams();renderSubjects();renderRoster();
 
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initCollapsibleSections);else initCollapsibleSections();
